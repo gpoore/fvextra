@@ -1,6 +1,20 @@
 # Changelog
 
 
+## Unreleased
+
+*  Added tagged PDF support (`\DocumentMetadata{tagging=on}`) on top of the
+   tagging hooks of `fancyvrb` (`\FV@tag@...`).  Lines of `Verbatim` are
+   `codeline` structures inside a `verbatim` structure with line numbers as
+   `Lbl`; background colors, highlighting and the break symbols at the
+   start/end of broken lines are artifacts; the `\parbox` of broken lines
+   adds no structure of its own; break symbols inside discretionaries
+   (`breakanywhere`, `breakbefore`, `breakafter`) are part of the text, like
+   a hyphen; `\Verb`, `\UseVerb`, `\EscVerb` and `BVerbatim` (also with
+   `bgcolor`) use the inline `Code` structure of `fancyvrb`.  This makes
+   `minted` tagged as well.  Nothing changes without tagging or with a
+   `fancyvrb` without these hooks.
+
 ## v1.14.0 (2026/02/25)
 
 *  Switched to `\str_mdfive_hash:e` for MD5 hashing.  This replaces

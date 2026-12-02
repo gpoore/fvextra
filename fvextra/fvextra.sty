@@ -1370,6 +1370,7 @@
     \FVExtraDetokenizeVArg{%
       \FVExtraRetokenizeVArg{\FVC@Verb@Extra@ii}{\FV@CatCodes}}}}
 \def\FVC@Verb@Extra@ii#1{%
+  \leavevmode\FV@tag@inlinebegin
   \ifx\FancyVerbBackgroundColor\relax
     \expandafter\@firstoftwo
   \else
@@ -1384,9 +1385,11 @@
     \else
       \setlength{\fboxsep}{\FancyVerbBackgroundColorPadding}%
     \fi
-    \colorbox{\FancyVerbBackgroundColor}{%
+    \FV@tag@deco{\colorbox{\FancyVerbBackgroundColor}{%
       \setlength{\fboxsep}{\FV@TmpLength}%
-      \FancyVerbBackgroundColorVPhantom\FancyVerbFormatInline{#1}}}%
+      \FancyVerbBackgroundColorVPhantom
+      \FV@tag@text{\FancyVerbFormatInline{#1}}}}}%
+  \FV@tag@inlineend
   \endgroup}
 \let\FVC@SaveVerb@FV\FVC@SaveVerb
 \def\FVC@SaveVerb{%
@@ -2247,27 +2250,127 @@
 \fvset{fontencoding=none}
 \def\FancyVerbFormatLine#1{#1}
 \def\FancyVerbFormatText#1{#1}
+%% Tagging support (tagged PDF, LaTeX tagging project), built on the
+%% \FV@tag@... hooks of fancyvrb.  With a fancyvrb without these hooks
+%% (older fancyvrb), without \DocumentMetadata{tagging=on} or with an
+%% older kernel all of this does nothing.
+%% \FV@tag@deco{..}    decoration (background, highlighting): artifact
+%% \FV@tag@text{..}    text of a line inside a decoration
+%% \FV@tag@symbol{..}  break symbols at the start/end of a line: artifact
+%% \FV@tag@dsymbol{..} break symbols in a discretionary: part of the
+%%                     text, like a hyphen (no math structure)
+%% \FV@tag@parbox      no own tagging of the \parbox of a broken line
+%% \FV@tag@stop \FV@tag@start  boxes that are only measured
+%% \FV@tag@rebuild{..} rebuild the line box where it is used
+\ifdefined\FV@tag@linebegin\else
+  \let\FV@tag@notag\relax
+\fi
+\providecommand\FV@tag@linebegin{}
+\providecommand\FV@tag@lineend{}
+\providecommand\FV@tag@artifact[1]{#1}
+\providecommand\FV@tag@number[1]{#1}
+\providecommand\FV@tag@inlinebegin{}
+\providecommand\FV@tag@inlineend{}
+\providecommand\FV@tag@boxline[1]{#1}
+\def\FV@tag@deco#1{#1}
+\def\FV@tag@text#1{#1}
+\def\FV@tag@symbol#1{#1}
+\def\FV@tag@dsymbol#1{#1}
+\def\FV@tag@parbox{}
+\def\FV@tag@stop{}
+\def\FV@tag@start{}
+\def\FV@tag@rebuild#1{}
+\ifdefined\FV@tag@notag\else
+\ifdefined\UseTaggingSocket
+\ExplSyntaxOn
+\bool_lazy_and:nnT
+  { \cs_if_exist_p:N \l__tag_block_flattened_level_int }
+  { \cs_if_exist_p:N \tag_stop: }
+  {
+    \def\FV@tag@deco #1
+      {
+        \tag_if_active:TF
+          {
+            \tag_mc_end_push:
+            \tag_mc_begin:n {artifact}
+            #1
+            \tag_mc_end:
+            \tag_mc_begin_pop:n {}
+          }
+          {#1}
+      }
+    \def\FV@tag@text #1
+      {
+        \tag_if_active:TF
+          {
+            \tag_mc_end_push:
+            \tag_mc_begin:n {}
+            #1
+            \tag_mc_end:
+            \tag_mc_begin_pop:n {artifact}
+          }
+          {#1}
+      }
+    \def\FV@tag@symbol #1
+      {
+        \tag_if_active:TF
+          {
+            \tag_mc_end_push:
+            \tag_mc_begin:n {artifact}
+            \tag_stop:
+            #1
+            \tag_start:
+            \tag_mc_end:
+            \tag_mc_begin_pop:n {}
+          }
+          {#1}
+      }
+    \def\FV@tag@dsymbol #1 { \tag_stop: #1 }
+    \def\FV@tag@parbox
+      {
+        \AssignTaggingSocketPlug{parbox/before}{noop}
+        \AssignTaggingSocketPlug{parbox/after}{noop}
+        \AssignTaggingSocketPlug{para/restore}{noop}
+        \tagpdfparaOff
+      }
+    \def\FV@tag@stop { \tag_stop: }
+    \def\FV@tag@start { \tag_start: }
+    \def\FV@tag@rebuild #1
+      {
+        \tag_if_active:T
+          {
+            \let\FV@SetLineBreakLast\relax
+            \setcounter{FV@TrueTabCounter}{0}
+            \FV@SaveLineBox{#1}
+          }
+      }
+  }
+\ExplSyntaxOff
+\fi
+\fi
 \def\FV@ListProcessLine@NoBreak#1{%
   \hbox to \hsize{%
     \kern\leftmargin
     \hbox to \linewidth{%
+      \FV@tag@linebegin
       \FV@LeftListNumber
-      \FV@LeftListFrame
-      \FV@BGColor@List{%
+      \FV@tag@artifact\FV@LeftListFrame
+      \FV@tag@deco{\FV@BGColor@List{%
         \FancyVerbFormatLine{%
           \FancyVerbHighlightLine{%
-            \FV@ObeyTabs{\FancyVerbFormatText{#1}}}}}\hss
-      \FV@RightListFrame
-      \FV@RightListNumber}%
+            \FV@tag@text{\FV@ObeyTabs{\FancyVerbFormatText{#1}}}}}}}\hss
+      \FV@tag@artifact\FV@RightListFrame
+      \FV@RightListNumber
+      \FV@tag@lineend}%
     \hss}\FV@bgcoloroverlap}
 \def\FV@BProcessLine#1{%
-  \hbox{\FancyVerbFormatLine{%
+  \hbox{\FV@tag@boxline{\FancyVerbFormatLine{%
     \ifx\FancyVerbBackgroundColor\relax
     \else
       \expandafter\FancyVerbBackgroundColorVPhantom
     \fi
     \FancyVerbHighlightLine{%
-      \FV@ObeyTabs{\FancyVerbFormatText{#1}}}}}}
+      \FV@ObeyTabs{\FancyVerbFormatText{#1}}}}}}}
 \newbool{FV@NumberFirstLine}
 \define@booleankey{FV}{numberfirstline}%
  {\booltrue{FV@NumberFirstLine}}%
@@ -2307,17 +2410,17 @@
     \multiply\@tempcntb\FV@StepNumber
     \ifnum\@tempcnta=\@tempcntb
       \if@FV@NumberBlankLines
-        \hbox to\z@{\hss\theFancyVerbLine\kern\FV@NumberSep}%
+        \FV@tag@number{\hbox to\z@{\hss\theFancyVerbLine\kern\FV@NumberSep}}%
       \else
         \ifx\FV@Line\empty
         \else
-          \hbox to\z@{\hss\theFancyVerbLine\kern\FV@NumberSep}%
+          \FV@tag@number{\hbox to\z@{\hss\theFancyVerbLine\kern\FV@NumberSep}}%
         \fi
       \fi
     \else
       \ifbool{FV@NumberFirstLine}{%
         \ifnum\FV@CodeLineNo=\FancyVerbStartNum
-          \hbox to\z@{\hss\theFancyVerbLine\kern\FV@NumberSep}%
+          \FV@tag@number{\hbox to\z@{\hss\theFancyVerbLine\kern\FV@NumberSep}}%
         \fi}{}%
     \fi}%
 }
@@ -2345,17 +2448,17 @@
     \multiply\@tempcntb\FV@StepNumber
     \ifnum\@tempcnta=\@tempcntb
       \if@FV@NumberBlankLines
-        \hbox to\z@{\kern\FV@NumberSep\theFancyVerbLine\hss}%
+        \FV@tag@number{\hbox to\z@{\kern\FV@NumberSep\theFancyVerbLine\hss}}%
       \else
         \ifx\FV@Line\empty
         \else
-          \hbox to\z@{\kern\FV@NumberSep\theFancyVerbLine\hss}%
+          \FV@tag@number{\hbox to\z@{\kern\FV@NumberSep\theFancyVerbLine\hss}}%
         \fi
       \fi
     \else
       \ifbool{FV@NumberFirstLine}{%
         \ifnum\FV@CodeLineNo=\FancyVerbStartNum
-          \hbox to\z@{\hss\theFancyVerbLine\kern\FV@NumberSep}%
+          \FV@tag@number{\hbox to\z@{\hss\theFancyVerbLine\kern\FV@NumberSep}}%
         \fi}{}%
     \fi}%
 }
@@ -2382,17 +2485,17 @@
     \multiply\@tempcntb\FV@StepNumber
     \ifnum\@tempcnta=\@tempcntb
       \if@FV@NumberBlankLines
-        \hbox to\z@{\hss\theFancyVerbLine\kern\FV@NumberSep}%
+        \FV@tag@number{\hbox to\z@{\hss\theFancyVerbLine\kern\FV@NumberSep}}%
       \else
         \ifx\FV@Line\empty
         \else
-          \hbox to\z@{\hss\theFancyVerbLine\kern\FV@NumberSep}%
+          \FV@tag@number{\hbox to\z@{\hss\theFancyVerbLine\kern\FV@NumberSep}}%
         \fi
       \fi
     \else
       \ifbool{FV@NumberFirstLine}{%
         \ifnum\FV@CodeLineNo=\FancyVerbStartNum
-          \hbox to\z@{\hss\theFancyVerbLine\kern\FV@NumberSep}%
+          \FV@tag@number{\hbox to\z@{\hss\theFancyVerbLine\kern\FV@NumberSep}}%
         \fi}{}%
     \fi}%
   \def\FV@RightListNumber{%
@@ -2417,17 +2520,17 @@
     \multiply\@tempcntb\FV@StepNumber
     \ifnum\@tempcnta=\@tempcntb
       \if@FV@NumberBlankLines
-        \hbox to\z@{\kern\FV@NumberSep\theFancyVerbLine\hss}%
+        \FV@tag@number{\hbox to\z@{\kern\FV@NumberSep\theFancyVerbLine\hss}}%
       \else
         \ifx\FV@Line\empty
         \else
-          \hbox to\z@{\kern\FV@NumberSep\theFancyVerbLine\hss}%
+          \FV@tag@number{\hbox to\z@{\kern\FV@NumberSep\theFancyVerbLine\hss}}%
         \fi
       \fi
     \else
       \ifbool{FV@NumberFirstLine}{%
         \ifnum\FV@CodeLineNo=\FancyVerbStartNum
-          \hbox to\z@{\hss\theFancyVerbLine\kern\FV@NumberSep}%
+          \FV@tag@number{\hbox to\z@{\hss\theFancyVerbLine\kern\FV@NumberSep}}%
         \fi}{}%
     \fi}%
 }
@@ -2587,7 +2690,7 @@
   \ifx\FV@boxwidth\relax
     \gdef\FV@boxwidth@tmp{0pt}%
     \def\FV@ProcessLine##1{%
-      \sbox{\FV@LineBox}{\FV@BProcessLine{##1}}%
+      \sbox{\FV@LineBox}{\FV@tag@stop\FV@BProcessLine{##1}}%
       \ifdim\wd\FV@LineBox>\FV@boxwidth@tmp\relax
         \xdef\FV@boxwidth@tmp{\the\wd\FV@LineBox}%
       \fi
@@ -2609,9 +2712,9 @@
   \else
     \setlength{\fboxsep}{\FancyVerbBackgroundColorPadding}%
   \fi
-  \colorbox{\FancyVerbBackgroundColor}{%
+  \leavevmode\FV@tag@deco{\colorbox{\FancyVerbBackgroundColor}{%
     \setlength{\fboxsep}{\FV@TmpLength}%
-    \FV@BVerbatimBegin@NoBGColor\FV@TheVerbatim\FV@BVerbatimEnd@NoBGColor}%
+    \FV@BVerbatimBegin@NoBGColor\FV@TheVerbatim\FV@BVerbatimEnd@NoBGColor}}%
   \gdef\FV@TheVerbatim{}}
 \define@key{FV}{highlightlines}{\def\FV@HighlightLinesList{#1}}%
 \fvset{highlightlines=}
@@ -2981,32 +3084,32 @@
 \define@key{FV}{breakanywheresymbolpre}{%
   \ifstrempty{#1}%
     {\def\FancyVerbBreakAnywhereSymbolPre{}}%
-    {\def\FancyVerbBreakAnywhereSymbolPre{\hbox{#1}}}}
+    {\def\FancyVerbBreakAnywhereSymbolPre{\hbox{\FV@tag@dsymbol{#1}}}}}
 \fvset{breakanywheresymbolpre={\,\footnotesize\ensuremath{_\rfloor}}}
 \define@key{FV}{breakanywheresymbolpost}{%
   \ifstrempty{#1}%
     {\def\FancyVerbBreakAnywhereSymbolPost{}}%
-    {\def\FancyVerbBreakAnywhereSymbolPost{\hbox{#1}}}}
+    {\def\FancyVerbBreakAnywhereSymbolPost{\hbox{\FV@tag@dsymbol{#1}}}}}
 \fvset{breakanywheresymbolpost={}}
 \define@key{FV}{breakbeforesymbolpre}{%
   \ifstrempty{#1}%
     {\def\FancyVerbBreakBeforeSymbolPre{}}%
-    {\def\FancyVerbBreakBeforeSymbolPre{\hbox{#1}}}}
+    {\def\FancyVerbBreakBeforeSymbolPre{\hbox{\FV@tag@dsymbol{#1}}}}}
 \fvset{breakbeforesymbolpre={\,\footnotesize\ensuremath{_\rfloor}}}
 \define@key{FV}{breakbeforesymbolpost}{%
   \ifstrempty{#1}%
     {\def\FancyVerbBreakBeforeSymbolPost{}}%
-    {\def\FancyVerbBreakBeforeSymbolPost{\hbox{#1}}}}
+    {\def\FancyVerbBreakBeforeSymbolPost{\hbox{\FV@tag@dsymbol{#1}}}}}
 \fvset{breakbeforesymbolpost={}}
 \define@key{FV}{breakaftersymbolpre}{%
   \ifstrempty{#1}%
     {\def\FancyVerbBreakAfterSymbolPre{}}%
-    {\def\FancyVerbBreakAfterSymbolPre{\hbox{#1}}}}
+    {\def\FancyVerbBreakAfterSymbolPre{\hbox{\FV@tag@dsymbol{#1}}}}}
 \fvset{breakaftersymbolpre={\,\footnotesize\ensuremath{_\rfloor}}}
 \define@key{FV}{breakaftersymbolpost}{%
   \ifstrempty{#1}%
     {\def\FancyVerbBreakAfterSymbolPost{}}%
-    {\def\FancyVerbBreakAfterSymbolPost{\hbox{#1}}}}
+    {\def\FancyVerbBreakAfterSymbolPost{\hbox{\FV@tag@dsymbol{#1}}}}}
 \fvset{breakaftersymbolpost={}}
 \newcommand{\FancyVerbBreakAnywhereBreak}{%
   \discretionary{\FancyVerbBreakAnywhereSymbolPre}%
@@ -3580,11 +3683,11 @@
 \fi
 \def\FV@makeLineNumber{%
   \hss
-  \FancyVerbBreakSymbolLeftLogic{\FancyVerbBreakSymbolLeft}%
+  \FV@tag@symbol{\FancyVerbBreakSymbolLeftLogic{\FancyVerbBreakSymbolLeft}}%
   \hbox to \FV@BreakSymbolSepLeft{\hfill}%
   \rlap{\hskip\linewidth
     \hbox to \FV@BreakSymbolSepRight{\hfill}%
-    \FancyVerbBreakSymbolRightLogic{\FancyVerbBreakSymbolRight}%
+    \FV@tag@symbol{\FancyVerbBreakSymbolRightLogic{\FancyVerbBreakSymbolRight}}%
     \FV@SetLineBreakLast
   }%
 }
@@ -3594,6 +3697,7 @@
 \newdimen\FV@LineWidth
 \def\FV@SaveLineBox#1{%
   \savebox{\FV@LineBox}{%
+    \FV@tag@parbox
     \advance\FV@LineWidth by -\FV@BreakIndent
     \hbox to \FV@BreakIndent{\hfill}%
     \ifbool{FV@breakautoindent}%
@@ -3648,6 +3752,7 @@
     \setcounter{FV@TrueTabCounter}{0}%
   \fi
   \sbox{\FV@LineBox}{%
+    \FV@tag@stop
     \let\FancyVerbBreakStart\relax
     \let\FancyVerbBreakStop\relax
     \FancyVerbFormatLine{%
@@ -3667,33 +3772,41 @@
       \let\FV@Tab\FV@TrueTab@UseWidth
       \setcounter{FV@TrueTabCounter}{0}%
     \fi
+    \FV@tag@stop
     \FV@SaveLineBox{#1}%
     \ifdefempty{\FancyVerbBreakSymbolRight}{}{%
       \let\FV@SetLineBreakLast\relax
       \setcounter{FV@TrueTabCounter}{0}%
       \FV@SaveLineBox{#1}}%
+    \FV@tag@start
+    \FV@tag@linebegin
     \FV@LeftListNumber
-    \FV@LeftListFrame
-    \FV@BGColor@List{%
+    \FV@tag@artifact\FV@LeftListFrame
+    \FV@tag@deco{\FV@BGColor@List{%
       \FancyVerbFormatLine{%
-        \FancyVerbHighlightLine{\usebox{\FV@LineBox}}}}%
-    \FV@RightListFrame
+        \FancyVerbHighlightLine{%
+          \FV@tag@text{\FV@tag@rebuild{#1}\usebox{\FV@LineBox}}}}}}%
+    \FV@tag@artifact\FV@RightListFrame
     \FV@RightListNumber
+    \FV@tag@lineend
     \ifx\FV@Tab\FV@TrueTab@UseWidth
       \let\FV@Tab\FV@TrueTab
     \fi
   \else
     \let\FancyVerbBreakStart\relax
     \let\FancyVerbBreakStop\relax
+    \FV@tag@linebegin
     \FV@LeftListNumber
-    \FV@LeftListFrame
-    \FV@BGColor@List{%
+    \FV@tag@artifact\FV@LeftListFrame
+    \FV@tag@deco{\FV@BGColor@List{%
       \FancyVerbFormatLine{%
         \FancyVerbHighlightLine{%
-          \parbox[t]{\FV@LineWidth}{%
-            \noindent\strut\FV@ObeyTabs{\FancyVerbFormatText{#1}}\strut}}}}%
-    \FV@RightListFrame
+          \FV@tag@parbox
+          \FV@tag@text{\parbox[t]{\FV@LineWidth}{%
+            \noindent\strut\FV@ObeyTabs{\FancyVerbFormatText{#1}}\strut}}}}}}%
+    \FV@tag@artifact\FV@RightListFrame
     \FV@RightListNumber
+    \FV@tag@lineend
   \fi}%
   \hss}\FV@bgcoloroverlap\baselineskip\z@\lineskip\z@}
 \def\FV@BreakBeforePrep@Pygments#1{%
