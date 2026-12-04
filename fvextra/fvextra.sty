@@ -2165,7 +2165,7 @@
      {\let\FV@TabColor\relax}%
      {\def\FV@TabColor{\textcolor{#1}}}}}
 \define@booleankey{FV}{showtabs}%
- {\def\FV@TabChar{\FV@TabColor{\FancyVerbTab}}}%
+ {\def\FV@TabChar{\FV@tag@symbol{\FV@TabColor{\FancyVerbTab}}}}%
  {\let\FV@TabChar\relax}
 \fvset{tabcolor=none, showtabs=false}
 \newbool{FV@showspaces}
@@ -2256,7 +2256,8 @@
 %% older kernel all of this does nothing.
 %% \FV@tag@deco{..}    decoration (background, highlighting): artifact
 %% \FV@tag@text{..}    text of a line inside a decoration
-%% \FV@tag@symbol{..}  break symbols at the start/end of a line: artifact
+%% \FV@tag@symbol{..}  break symbols at the start/end of a line and
+%%                     visible tabs (showtabs): artifact
 %% \FV@tag@dsymbol{..} break symbols in a discretionary: part of the
 %%                     text, like a hyphen (no math structure)
 %% \FV@tag@parbox      no own tagging of the \parbox of a broken line
